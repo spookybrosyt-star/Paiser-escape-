@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PAISER ESCAPE: THE QUEST</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+
+        body { 
+            margin: 0; overflow: hidden; background: #050505; 
+            font-family: 'Orbitron', sans-serif; 
+            touch-action: none; user-select: none; -webkit-user-select: none;
+        }
+
+        /* --- UI & HUD --- */
+        #game-ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; transition: opacity 0.5s;}
+        
+        .hud-panel { position: absolute; padding: 15px; text-shadow: 2px 2px 0 #000; background: rgba(0,0,0,0.3); border-radius: 8px; backdrop-filter: blur(2px); }
+        #top-left { top: 20px; left: 20px; border-left: 3px solid #0f0; }
+        
+        /* VISUAL HEARTBEAT */
+        #heart-container {
+            position: absolute; top: 20px; right: 20px;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        #heart-sphere {
+            width: 40px; height: 40px;
+            background: radial-gradient(circle at 30% 30%, #ff6666, #990000);
+            border-radius: 50%;
+            box-shadow: 0 0 15px #ff0000;
+            transition: transform 0.1s;
+        }
+        #heart-label { font-size: 10px; color: #aaa; margin-top: 5px; }
+
+        #top-center { top: 20px; left: 50%; transform: translateX(-50%); text-align: center; }
+
+        .stat-label { font-size: 12px; color: #aaa; letter-spacing: 1px; display: block; margin-bottom: 5px; }
+        .stat-value { font-size: 28px; color: #fff; font-weight: 900; }
+        
+        #burger-count { color: #ffaa00; font-size: 32px; }
+
+        #stamina-container {
+            width: 150px; height: 8px; background: #333; border: 1px solid #555; border-radius: 4px; overflow: hidden; margin-top: 5px;
+        }
+        #stamina-bar { width: 100%; height: 100%; background: #00ff00; transition: width 0.1s; }
+
+        /* NOTIFICATIONS & DIALOGUE */
+        #notification-area {
+            position: absolute; bottom: 100px; width: 100%; text-align: center;
+            font-size: 24px; color: #00ffff; font-weight: bold; 
+            text-shadow: 0 0 10px #00ffff;
+            opacity: 0; transition: opacity 0.5s;
+        }
+        
+        #dialogue-area {
+            position: absolute; top: 20%; width: 100%; text-align: center;
+            font-size: 40px; color: #ff3333; font-weight: 900;
+            text-shadow: 2px 2px 0 #000, 0 0 20px red;
+            transform: scale(0); transition: transform 0.2s;
+        }
+
+        /* SCREENS */
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); backdrop-filter: blur(10px);
+            z-index: 50; display: flex; flex-direction: column; 
+            align-items: center; justify-content: center; color: white; text-align: center; pointer-events: auto;
+        }
+        h1 { font-size: 50px; color: #ff3333; margin: 0 0 10px 0; text-transform: uppercase; letter-spacing: 5px; text-shadow: 0 0 20px red; }
+        p { color: #ccc; max-width: 600px; margin-bottom: 20px; font-size: 18px; line-height: 1.6; }
+        
+        .btn-group { display: flex; gap: 20px; margin-top: 20px; flex-wrap: wrap; justify-content: center;}
+        .btn {
+            background: #222; color: white; border: 2px solid #444; padding: 20px 40px;
+            font-size: 18px; font-family: 'Orbitron', sans-serif; font-weight: bold;
+            cursor: pointer; border-radius: 5px; transition: 0.2s; min-width: 160px;
+        }
+        .btn:hover { background: #333; border-color: #fff; transform: translateY(-2px); }
+        .btn.primary { background: #ff3333; border-color: #ff3333; box-shadow: 0 0 15px rgba(255, 51, 51, 0.4); }
+        .btn.gold { background: #ffaa00; border-color: #ffaa00; color: #000; box-shadow: 0 0 15px rgba(255, 170, 0, 0.4); }
+
+        /* CONTROLS */
+        #controls-zone { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 5; display: flex; }
+        #left-zone { width: 50%; height: 100%; }
+        #right-zone { width: 50%; height: 100%; }
+
+        #joystick-base {
+            position: absolute; width: 100px; height: 100px;
+            background: rgba(255, 255, 255, 0.1); border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%; display: none; pointer-events: none; z-index: 6;
+        }
+        #joystick-knob {
+            position: absolute; width: 40px; height: 40px;
+            background: rgba(255, 255, 255, 0.8); border-radius: 50%;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+        }
+
+        #jumpscare-img { width: 300px; height: 300px; object-fit: cover; border: 5px solid red; display: none; margin-bottom: 20px; border-radius: 10px; animation: shake 0.5s infinite; }
+        @keyframes shake { 0% { transform: translate(1px, 1px) rotate(0deg); } 10% { transform: translate(-1px, -2px) rotate(-1deg); } 20% { transform: translate(-3px, 0px) rotate(1deg); } 30% { transform: translate(3px, 2px) rotate(0deg); } 40% { transform: translate(1px, -1px) rotate(1deg); } 50% { transform: translate(-1px, 2px) rotate(-1deg); } 60% { transform: translate(-3px, 1px) rotate(0deg); } 70% { transform: translate(3px, 1px) rotate(-1deg); } 80% { transform: translate(-1px, -1px) rotate(1deg); } 90% { transform: translate(1px, 2px) rotate(0deg); } 100% { transform: translate(1px, -2px) rotate(-1deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- START SCREEN -->
+    <div id="start-screen" class="screen">
+        <h1>Paiser Escape</h1>
+        <p>OBJECTIVE: COLLECT <span style="color:#ffaa00; font-weight:bold">8 BURGERS</span></p>
+        <p style="font-size:14px; color:#888">Watch the red sphere. If it beats fast, RUN.</p>
+        
+        <div class="btn-group">
+            <button class="btn" onclick="startGame('maze')">MAZE</button>
+            <button class="btn" onclick="startGame('arena')">ARENA</button>
+        </div>
+        <div class="btn-group">
+             <button class="btn primary" onclick="startGame('nightmare')">NIGHTMARE (5x)</button>
+        </div>
+    </div>
+
+    <!-- GAME OVER SCREEN -->
+    <div id="game-over-screen" class="screen" style="display: none;">
+        <img id="jumpscare-img" src="https://i.postimg.cc/MKwNCKtC/IMG-0121.jpg">
+        <h1>CAUGHT</h1>
+        <p>He was hungry. You were the meal.</p>
+        <div class="btn-group">
+            <button class="btn" onclick="goHome()">MENU</button>
+            <button class="btn primary" onclick="resetGame()">RETRY</button>
+        </div>
+    </div>
+
+    <!-- WIN SCREEN -->
+    <div id="win-screen" class="screen" style="display: none;">
+        <h1 style="color:#00ff00; text-shadow: 0 0 20px #00ff00">ESCAPED!</h1>
+        <p>You stole his lunch and lived to tell the tale.</p>
+        <div class="btn-group">
+            <button class="btn gold" onclick="goHome()">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="game-ui">
+        <div id="top-left" class="hud-panel">
+            <span class="stat-label">STAMINA</span>
+            <div id="stamina-container"><div id="stamina-bar"></div></div>
+        </div>
+        
+        <div id="top-center" class="hud-panel">
+            <span class="stat-label">BURGERS</span>
+            <span id="burger-count">0/8</span>
+        </div>
+
+        <!-- VISUAL HEARTBEAT -->
+        <div id="heart-container">
+            <div id="heart-sphere"></div>
+            <div id="heart-label">PROXIMITY</div>
+        </div>
+
+        <div id="dialogue-area">THAT'S MINE!</div>
+        <div id="notification-area">SPEED BOOST!</div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div id="controls-zone">
+        <div id="left-zone"></div>
+        <div id="right-zone"></div>
+    </div>
+    <div id="joystick-base"><div id="joystick-knob"></div></div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+        }
+      }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- CONFIG ---
+        const CONFIG = {
+            CELL_SIZE: 25,     
+            WALL_HEIGHT: 18,
+            MAZE_SIZE: 25, 
+            WALK_SPEED: 45.0,
+            RUN_SPEED: 95.0,
+            ENEMY_MAX_SPEED: 55.0, 
+            ENEMY_ACCEL: 3.0, 
+            IMAGE_URL: 'https://i.postimg.cc/MKwNCKtC/IMG-0121.jpg',
+            TARGET_BURGERS: 8
+        };
+
+        // --- SPEECH SYSTEM ---
+        const PHRASES = [
+            "That's mine!",
+            "My food!",
+            "Hey!",
+            "Give it back!",
+            "I'm hungry!",
+            "Don't touch that!",
+            "NO!",
+            "My burger!"
+        ];
+
+        function triggerSpeech() {
+            // Visual Text
+            const phrase = PHRASES[Math.floor(Math.random() * PHRASES.length)];
+            const el = document.getElementById('dialogue-area');
+            el.innerText = phrase;
+            el.style.transform = 'scale(1.2)';
+            el.style.opacity = '1';
+            
+            setTimeout(() => {
+                el.style.transform = 'scale(0)';
+                el.style.opacity = '0';
+            }, 1500);
+
+            // Browser TTS
+            if ('speechSynthesis' in window) {
+                const u = new SpeechSynthesisUtterance(phrase);
+                u.pitch = 0.6; // Deeper voice
+                u.rate = 1.2;  // Fast and angry
+                u.volume = 1.0;
+                window.speechSynthesis.speak(u);
+            }
+        }
+
+        // --- GLOBALS ---
+        let camera, scene, renderer;
+        let walls = [];
+        let mazeGrid = [];
+        let items = [];
+        let enemies = []; 
+        let heartPulse = 0;
+        
+        let gameState = {
+            running: false,
+            burgers: 0,
+            stamina: 100,
+            infiniteStamina: false,
+            staminaTimer: 0
+        };
+
+        let lastTime = performance.now();
+        let input = { fwd: 0, right: 0 };
+        let camRotX = 0, camRotY = 0;
+        let enemyTexture;
+        let currentMapType = 'maze';
+        let currentEnemyCount = 1;
+
+        init();
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050505);
+            scene.fog = new THREE.FogExp2(0x050505, 0.018);
+
+            camera = new THREE.PerspectiveCamera(80, window.innerWidth/window.innerHeight, 0.1, 1000);
+            
+            const ambient = new THREE.AmbientLight(0xffffff, 0.8);
+            scene.add(ambient);
+            const dirLight = new THREE.DirectionalLight(0xffccaa, 0.4);
+            dirLight.position.set(50, 100, 50);
+            scene.add(dirLight);
+
+            const flashlight = new THREE.SpotLight(0xffffff, 1.2, 120, 0.5, 0.5, 1);
+            flashlight.position.set(0,0,0);
+            camera.add(flashlight);
+            scene.add(camera);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.body.appendChild(renderer.domElement);
+
+            new THREE.TextureLoader().load(CONFIG.IMAGE_URL, (tex) => {
+                enemyTexture = tex;
+                enemyTexture.colorSpace = THREE.SRGBColorSpace;
+            });
+
+            generateMap('maze');
+            setupTouch();
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth/window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+            animate();
+        }
+
+        function generateMap(type) {
+            walls.forEach(w => scene.remove(w)); walls = [];
+            items.forEach(i => scene.remove(i.mesh)); items = [];
+
+            // Floor
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(2000, 2000), 
+                new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 })
+            );
+            floor.rotation.x = -Math.PI/2;
+            scene.add(floor);
+
+            const wallGeo = new THREE.BoxGeometry(CONFIG.CELL_SIZE, CONFIG.WALL_HEIGHT, CONFIG.CELL_SIZE);
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x5a3e2b });
+
+            const size = CONFIG.MAZE_SIZE;
+            mazeGrid = Array(size).fill().map(() => Array(size).fill(1));
+
+            if(type === 'maze') {
+                const startX = 1, startY = 1;
+                mazeGrid[startX][startY] = 0;
+                const stack = [[startX, startY]];
+                while(stack.length) {
+                    const [cx, cy] = stack[stack.length-1];
+                    const dirs = [[0,-2], [0,2], [-2,0], [2,0]].sort(() => Math.random()-0.5);
+                    let found = false;
+                    for(let [dx, dy] of dirs) {
+                        const nx = cx+dx, ny = cy+dy;
+                        if(nx>0 && nx<size-1 && ny>0 && ny<size-1 && mazeGrid[nx][ny]===1) {
+                            mazeGrid[cx+dx/2][cy+dy/2] = 0;
+                            mazeGrid[nx][ny] = 0;
+                            stack.push([nx,ny]);
+                            found = true;
+                            break;
+                        }
+                    }
+                    if(!found) stack.pop();
+                }
+            } else {
+                for(let x=1; x<size-1; x++) for(let y=1; y<size-1; y++) mazeGrid[x][y] = (Math.random()>0.9)?1:0;
+                mazeGrid[Math.floor(size/2)][Math.floor(size/2)] = 0;
+                mazeGrid[1][1] = 0;
+            }
+
+            const offset = (size * CONFIG.CELL_SIZE) / 2;
+            let clearSpots = [];
+
+            for(let x=0; x<size; x++) {
+                for(let y=0; y<size; y++) {
+                    if(mazeGrid[x][y] === 1) {
+                        const w = new THREE.Mesh(wallGeo, wallMat);
+                        w.position.set(x*CONFIG.CELL_SIZE - offset, CONFIG.WALL_HEIGHT/2, y*CONFIG.CELL_SIZE - offset);
+                        scene.add(w);
+                        walls.push(w);
+                    } else {
+                        if(x > 3 || y > 3) clearSpots.push({x, y});
+                    }
+                }
+            }
+
+            spawnItems(clearSpots, CONFIG.TARGET_BURGERS, 'burger');
+            spawnItems(clearSpots, 3, 'powerup');
+        }
+
+        function spawnItems(spots, count, type) {
+            const offset = (CONFIG.MAZE_SIZE * CONFIG.CELL_SIZE) / 2;
+            const mat = type === 'burger' 
+                ? new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xaa6600, emissiveIntensity: 0.5 }) 
+                : new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x0088ff, emissiveIntensity: 0.8 });
+            
+            const geo = type === 'burger' ? new THREE.BoxGeometry(3,3,3) : new THREE.SphereGeometry(2, 16, 16);
+
+            for(let i=0; i<count; i++) {
+                if(spots.length === 0) break;
+                const idx = Math.floor(Math.random() * spots.length);
+                const spot = spots.splice(idx, 1)[0];
+
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(spot.x * CONFIG.CELL_SIZE - offset, 4, spot.y * CONFIG.CELL_SIZE - offset);
+                scene.add(mesh);
+                const light = new THREE.PointLight(type==='burger'?0xffaa00:0x00ffff, 2, 15);
+                mesh.add(light);
+
+                items.push({ mesh, type, active: true });
+            }
+        }
+
+        function findPath(startPos, endPos) {
+            const size = CONFIG.MAZE_SIZE;
+            const offset = (size * CONFIG.CELL_SIZE) / 2;
+            const gridX1 = Math.round((startPos.x + offset) / CONFIG.CELL_SIZE);
+            const gridY1 = Math.round((startPos.z + offset) / CONFIG.CELL_SIZE);
+            const gridX2 = Math.round((endPos.x + offset) / CONFIG.CELL_SIZE);
+            const gridY2 = Math.round((endPos.z + offset) / CONFIG.CELL_SIZE);
+
+            if(gridX1<0||gridX1>=size||gridY1<0||gridY1>=size||gridX2<0||gridX2>=size||gridY2<0||gridY2>=size) return null;
+
+            const openSet = [];
+            const cameFrom = {}; const gScore = {}; const fScore = {}; const visited = new Set(); 
+            const startNode = `${gridX1},${gridY1}`; const endNode = `${gridX2},${gridY2}`;
+            openSet.push(startNode);
+            gScore[startNode] = 0; fScore[startNode] = Math.abs(gridX1-gridX2) + Math.abs(gridY1-gridY2);
+
+            let iterations = 0;
+            while(openSet.length > 0) {
+                if(iterations++ > 250) return null; 
+                let current = openSet[0], lowestIndex = 0;
+                for(let i=1; i<openSet.length; i++) if((fScore[openSet[i]]||Infinity) < (fScore[current]||Infinity)) { current = openSet[i]; lowestIndex = i; }
+                if(current === endNode) {
+                    const path = [];
+                    while(current in cameFrom) {
+                        const [gx, gy] = current.split(',').map(Number);
+                        path.unshift(new THREE.Vector3(gx * CONFIG.CELL_SIZE - offset, 5, gy * CONFIG.CELL_SIZE - offset));
+                        current = cameFrom[current];
+                    }
+                    return path;
+                }
+                openSet.splice(lowestIndex, 1); visited.add(current); 
+                const [cx, cy] = current.split(',').map(Number);
+                [[cx+1, cy], [cx-1, cy], [cx, cy+1], [cx, cy-1]].forEach(([nx, ny]) => {
+                    const nKey = `${nx},${ny}`;
+                    if(!visited.has(nKey) && nx>=0 && nx<size && ny>=0 && ny<size && mazeGrid[nx][ny]===0) {
+                        const tG = gScore[current] + 1;
+                        if(tG < (gScore[nKey]||Infinity)) {
+                            cameFrom[nKey] = current; gScore[nKey] = tG; fScore[nKey] = tG + (Math.abs(nx-gridX2) + Math.abs(ny-gridY2));
+                            if(!openSet.includes(nKey)) openSet.push(nKey);
+                        }
+                    }
+                });
+            }
+            return null;
+        }
+
+        function spawnEnemies(count) {
+            enemies.forEach(e => scene.remove(e.mesh)); enemies = [];
+            const mat = new THREE.SpriteMaterial({ map: enemyTexture || new THREE.CanvasTexture(document.createElement('canvas')) });
+            const offset = (CONFIG.MAZE_SIZE * CONFIG.CELL_SIZE) / 2;
+            for(let i = 0; i < count; i++) {
+                const sprite = new THREE.Sprite(mat);
+                sprite.scale.set(12, 14, 1);
+                
+                let sx, sz, attempts=0;
+                while(attempts++ < 100) {
+                    const gx = Math.floor(Math.random()*(CONFIG.MAZE_SIZE-2))+1;
+                    const gy = Math.floor(Math.random()*(CONFIG.MAZE_SIZE-2))+1;
+                    if(mazeGrid[gx][gy]===0 && (gx>5||gy>5)) {
+                        sx = gx*CONFIG.CELL_SIZE - offset; sz = gy*CONFIG.CELL_SIZE - offset; break;
+                    }
+                }
+                sprite.position.set(sx||40, 6, sz||40);
+                scene.add(sprite);
+                enemies.push({ mesh: sprite, velocity: new THREE.Vector3(), path: [], pathTimer: Math.random() });
+            }
+        }
+
+        function checkCollision(pos, radius) {
+            const wallHalf = CONFIG.CELL_SIZE / 2; 
+            for(let w of walls) {
+                if(Math.abs(pos.x - w.position.x) < (wallHalf + radius) && Math.abs(pos.z - w.position.z) < (wallHalf + radius)) return true;
+            }
+            return false;
+        }
+
+        function showNotification(text) {
+            const el = document.getElementById('notification-area');
+            el.innerText = text; el.style.opacity = 1;
+            setTimeout(() => el.style.opacity = 0, 3000);
+        }
+
+        // --- GAME CONTROL ---
+        window.startGame = (mode) => {
+            currentMapType = mode === 'nightmare' ? 'arena' : mode;
+            currentEnemyCount = mode === 'nightmare' ? 5 : 1;
+            generateMap(currentMapType);
+            document.getElementById('start-screen').style.display = 'none';
+            if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{});
+            resetGameLogic();
+        };
+
+        window.goHome = () => {
+            document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
+            document.getElementById('start-screen').style.display = 'flex';
+            document.getElementById('game-ui').style.opacity = 0;
+            gameState.running = false;
+        };
+
+        window.resetGame = () => {
+            document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
+            generateMap(currentMapType);
+            resetGameLogic();
+        };
+
+        function resetGameLogic() {
+            const offset = (CONFIG.MAZE_SIZE * CONFIG.CELL_SIZE) / 2;
+            camera.position.set(CONFIG.CELL_SIZE - offset, 6, CONFIG.CELL_SIZE - offset);
+            camRotX = 0; camRotY = 0;
+            
+            gameState.burgers = 0;
+            gameState.stamina = 100;
+            gameState.infiniteStamina = false;
+            document.getElementById('burger-count').innerText = "0/" + CONFIG.TARGET_BURGERS;
+            document.getElementById('game-ui').style.opacity = 1;
+            
+            spawnEnemies(currentEnemyCount);
+            gameState.running = true;
+        }
+
+        function setupTouch() {
+            const left = document.getElementById('left-zone');
+            const right = document.getElementById('right-zone');
+            const stick = document.getElementById('joystick-base');
+            const knob = document.getElementById('joystick-knob');
+            let startX, startY;
+
+            left.addEventListener('touchstart', e => {
+                e.preventDefault(); const t = e.changedTouches[0]; startX = t.clientX; startY = t.clientY;
+                stick.style.display = 'block'; stick.style.left = (startX-50)+'px'; stick.style.top = (startY-50)+'px'; knob.style.transform = `translate(-50%, -50%)`;
+            }, {passive:false});
+
+            left.addEventListener('touchmove', e => {
+                e.preventDefault(); const t = e.changedTouches[0];
+                const dx = t.clientX-startX, dy = t.clientY-startY;
+                const dist = Math.min(Math.sqrt(dx*dx+dy*dy), 40);
+                const angle = Math.atan2(dy, dx);
+                knob.style.transform = `translate(calc(-50% + ${Math.cos(angle)*dist}px), calc(-50% + ${Math.sin(angle)*dist}px))`;
+                input.right = (Math.cos(angle)*dist)/40; input.fwd = -(Math.sin(angle)*dist)/40;
+            }, {passive:false});
+
+            const endStick = (e) => { e.preventDefault(); stick.style.display = 'none'; input.fwd = 0; input.right = 0; };
+            left.addEventListener('touchend', endStick); left.addEventListener('touchcancel', endStick);
+
+            let lx, ly;
+            right.addEventListener('touchstart', e => { lx = e.changedTouches[0].clientX; ly = e.changedTouches[0].clientY; }, {passive:false});
+            right.addEventListener('touchmove', e => {
+                e.preventDefault(); const t = e.changedTouches[0];
+                camRotY -= (t.clientX - lx) * 0.005;
+                camRotX = Math.max(-1.5, Math.min(1.5, camRotX - (t.clientY - ly) * 0.005));
+                lx = t.clientX; ly = t.clientY;
+            }, {passive:false});
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if(!gameState.running) { renderer.render(scene, camera); return; }
+
+            const time = performance.now();
+            const dt = Math.min((time - lastTime) / 1000, 0.1);
+            lastTime = time;
+
+            // --- PLAYER ---
+            const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(camRotX, camRotY, 0, 'YXZ'));
+            camera.quaternion.copy(q);
+
+            const isSprinting = input.fwd > 0.8;
+            let speed = CONFIG.WALK_SPEED;
+            if(isSprinting && (gameState.stamina > 0 || gameState.infiniteStamina)) {
+                speed = CONFIG.RUN_SPEED;
+                if(!gameState.infiniteStamina) gameState.stamina -= 25*dt;
+            } else {
+                gameState.stamina += 15*dt;
+                if(gameState.stamina>100) gameState.stamina=100;
+            }
+            
+            if(gameState.infiniteStamina) {
+                gameState.staminaTimer -= dt;
+                document.getElementById('stamina-bar').style.background = '#00ffff';
+                document.getElementById('stamina-bar').style.width = '100%';
+                if(gameState.staminaTimer <= 0) gameState.infiniteStamina = false;
+            } else {
+                document.getElementById('stamina-bar').style.background = isSprinting ? '#ffff00' : '#00ff00';
+                document.getElementById('stamina-bar').style.width = gameState.stamina + '%';
+            }
+
+            const fwd = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion); fwd.y=0; fwd.normalize();
+            const rgt = new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion); rgt.y=0; rgt.normalize();
+            const move = new THREE.Vector3().addScaledVector(fwd, input.fwd*speed*dt).addScaledVector(rgt, input.right*speed*dt);
+
+            if(!checkCollision(new THREE.Vector3(camera.position.x+move.x, 6, camera.position.z), 4)) camera.position.x += move.x;
+            if(!checkCollision(new THREE.Vector3(camera.position.x, 6, camera.position.z+move.z), 4)) camera.position.z += move.z;
+
+            // --- ITEMS ---
+            items.forEach(item => {
+                if(!item.active) return;
+                item.mesh.rotation.y += 2 * dt;
+                
+                if(camera.position.distanceTo(item.mesh.position) < 4) {
+                    item.active = false;
+                    scene.remove(item.mesh);
+                    
+                    if(item.type === 'burger') {
+                        gameState.burgers++;
+                        document.getElementById('burger-count').innerText = gameState.burgers + "/" + CONFIG.TARGET_BURGERS;
+                        triggerSpeech();
+                        
+                        if(gameState.burgers >= CONFIG.TARGET_BURGERS) {
+                            gameState.running = false;
+                            document.getElementById('win-screen').style.display = 'flex';
+                            document.getElementById('game-ui').style.opacity = 0;
+                        }
+                    } else if (item.type === 'powerup') {
+                        gameState.infiniteStamina = true;
+                        gameState.staminaTimer = 10.0;
+                        showNotification("INFINITE STAMINA!");
+                    }
+                }
+            });
+
+            // --- ENEMIES & HEARTBEAT ---
+            let closestDist = 9999;
+            enemies.forEach(bot => {
+                bot.pathTimer += dt;
+                if(bot.pathTimer > 0.4) {
+                    bot.pathTimer = 0;
+                    const path = findPath(bot.mesh.position, camera.position);
+                    if(path && path.length > 0) bot.path = path;
+                }
+
+                let targetPos = camera.position.clone(); 
+                if(bot.path.length > 0) {
+                    targetPos = bot.path[0].clone();
+                    if(bot.mesh.position.distanceTo(targetPos) < 10) bot.path.shift();
+                }
+
+                const dir = new THREE.Vector3().subVectors(targetPos, bot.mesh.position);
+                dir.y = 0; dir.normalize();
+                
+                bot.velocity.lerp(dir.multiplyScalar(CONFIG.ENEMY_MAX_SPEED), CONFIG.ENEMY_ACCEL * dt);
+                
+                const nextX = bot.mesh.position.clone().add(new THREE.Vector3(bot.velocity.x * dt, 0, 0));
+                if(!checkCollision(nextX, 4)) bot.mesh.position.x += bot.velocity.x * dt; else bot.velocity.x *= 0.5;
+                const nextZ = bot.mesh.position.clone().add(new THREE.Vector3(0, 0, bot.velocity.z * dt));
+                if(!checkCollision(nextZ, 4)) bot.mesh.position.z += bot.velocity.z * dt; else bot.velocity.z *= 0.5;
+
+                const d = camera.position.distanceTo(bot.mesh.position);
+                if(d < closestDist) closestDist = d;
+
+                if(d < 4.5) {
+                    gameState.running = false;
+                    document.getElementById('game-over-screen').style.display = 'flex';
+                    document.getElementById('game-ui').style.opacity = 0;
+                }
+            });
+
+            // --- VISUAL HEARTBEAT ---
+            const heart = document.getElementById('heart-sphere');
+            if(closestDist < 60) {
+                // Calculate Pulse Speed based on distance
+                // Far (60m) = 1 beat per sec. Close (5m) = 5 beats per sec.
+                const intensity = 1 - (closestDist / 60);
+                heartPulse += dt * (1 + intensity * 8); 
+                
+                const scale = 1 + Math.sin(heartPulse * 5) * (0.2 + intensity * 0.3);
+                heart.style.transform = `scale(${scale})`;
+                
+                // Color shift from red to bright red/white
+                const r = 255;
+                const gb = Math.floor(intensity * 100);
+                heart.style.background = `radial-gradient(circle at 30% 30%, rgb(${r}, ${gb+100}, ${gb+100}), rgb(150, 0, 0))`;
+            } else {
+                heart.style.transform = `scale(1)`;
+            }
+
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
